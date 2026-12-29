@@ -1,18 +1,16 @@
 # TV da recepção B43
 
-## Instalar (uma vez só)
+## Links
 
-1. Em github.com, crie um repositório **público** chamado `tv-recepcao`.
-2. Clique em **uploading an existing file**, arraste **tudo o que está dentro** desta pasta (inclusive a pasta `midia`) e clique em **Commit changes**.
-3. Abra **Settings > Pages**. Em **Source**, escolha **Deploy from a branch**; em **Branch**, escolha **main** e **/ (root)**. Clique em **Save**.
-4. Aguarde alguns minutos. O endereço da TV será `https://SEU-USUARIO.github.io/tv-recepcao/`.
-5. Abra o endereço no navegador da TV e aperte **OK** (ou clique) para entrar em tela cheia.
+- **Abrir na TV:** https://hugojad.github.io/tv-recepcao/ (aperte **OK** ou clique para entrar em tela cheia)
+- **Enviar arquivos:** https://github.com/hugojad/tv-recepcao/upload/main/midia
+- **Ver ou apagar arquivos:** https://github.com/hugojad/tv-recepcao/tree/main/midia
 
 Não coloque nada confidencial: o repositório e a página são públicos.
 
 ## Trocar o conteúdo
 
-Abra a pasta `midia` no GitHub, clique em **Add file > Upload files**, arraste os arquivos e confirme em **Commit changes**.
+Abra o link **Enviar arquivos**, arraste os arquivos e confirme em **Commit changes**.
 A TV pega a mudança sozinha, normalmente em 1 a 3 minutos, na próxima troca de tela.
 
 - **Substituir:** envie outro arquivo com o mesmo nome.
