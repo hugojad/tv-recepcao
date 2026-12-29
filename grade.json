@@ -1,14 +1,48 @@
 {
-  "versao": 1,
-  "publicado": "inicial",
-  "config": {},
-  "midias": [
-    { "id": "boasvindas", "arquivo": "midia/01-boas-vindas-15s.html", "nome": "Boas-vindas", "tipo": "html" },
-    { "id": "instagram", "arquivo": "midia/02-instagram.jpg", "nome": "Instagram", "tipo": "imagem" }
-  ],
-  "padrao": [
-    { "id": "p1", "midia": "boasvindas", "segundos": 15 },
-    { "id": "p2", "midia": "instagram", "segundos": 10 }
-  ],
-  "programacoes": []
+ "versao": 1,
+ "publicado": "8a2a7d9191edbc45",
+ "config": {
+  "segundos_imagem": 10,
+  "segundos_animacao": 20,
+  "transicao_segundos": 1,
+  "ajuste": "inteira",
+  "som_nos_videos": false
+ },
+ "midias": [
+  {
+   "id": "ef626ebe",
+   "arquivo": "midia/orar-pelos-clientes-ef626ebe.mp4",
+   "nome": "orar-pelos-clientes",
+   "tipo": "video",
+   "duracao": 15,
+   "v": "d1df67a7b5"
+  },
+  {
+   "id": "boasvindas",
+   "arquivo": "midia/01-boas-vindas-15s.html",
+   "nome": "Boas-vindas",
+   "tipo": "html",
+   "v": "5c556dea63"
+  },
+  {
+   "id": "instagram",
+   "arquivo": "midia/02-instagram.jpg",
+   "nome": "Instagram",
+   "tipo": "imagem",
+   "v": "20b4a2c2cb"
+  }
+ ],
+ "padrao": [
+  {
+   "id": "ad829dba",
+   "midia": "ef626ebe",
+   "segundos": 0
+  },
+  {
+   "id": "p2",
+   "midia": "instagram",
+   "segundos": 10
+  }
+ ],
+ "programacoes": []
 }
