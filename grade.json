@@ -1,0 +1,14 @@
+{
+  "versao": 1,
+  "publicado": "inicial",
+  "config": {},
+  "midias": [
+    { "id": "boasvindas", "arquivo": "midia/01-boas-vindas-15s.html", "nome": "Boas-vindas", "tipo": "html" },
+    { "id": "instagram", "arquivo": "midia/02-instagram.jpg", "nome": "Instagram", "tipo": "imagem" }
+  ],
+  "padrao": [
+    { "id": "p1", "midia": "boasvindas", "segundos": 15 },
+    { "id": "p2", "midia": "instagram", "segundos": 10 }
+  ],
+  "programacoes": []
+}

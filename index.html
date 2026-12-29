@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#0b0b0c;overflow:hidden;cursor:none}
 (function(){
   var cfg={segundos_imagem:10,segundos_animacao:20,transicao_segundos:1,ajuste:'inteira',som_nos_videos:false,verificar_a_cada_segundos:30};
   var palco=document.getElementById('palco'),aviso=document.getElementById('aviso'),texto=document.getElementById('texto');
-  var arquivos=[],revisao=null,atual=null,camada=null,relogio=null,vez=0,falhas=0,rodando=false;
+  var VERSAO=3,arquivos=[],grade=null,revisao=null,noAr=null,atual=null,camada=null,relogio=null,vez=0,falhas=0,rodando=false;
 
   function numero(v,padrao,min){v=Number(v);return isFinite(v)&&v>=min?v:padrao;}
   function avisar(t){texto.textContent=t||'';aviso.style.display=t?'block':'none';}
@@ -41,8 +41,8 @@ html,body{margin:0;height:100%;background:#0b0b0c;overflow:hidden;cursor:none}
     var x=new XMLHttpRequest();
     x.open('GET',url+'?t='+new Date().getTime());
     x.timeout=20000;
-    x.onload=function(){var d=null;if(x.status===200){try{d=JSON.parse(x.responseText);}catch(e){}}cb(d);};
-    x.onerror=x.ontimeout=function(){cb(null);};
+    x.onload=function(){var d=null;if(x.status===200){try{d=JSON.parse(x.responseText);}catch(e){}}cb(d,x.status);};
+    x.onerror=x.ontimeout=function(){cb(null,0);};
     x.send();
   }
 
@@ -66,7 +66,7 @@ html,body{margin:0;height:100%;background:#0b0b0c;overflow:hidden;cursor:none}
     var s=nome.match(/[-_ ](\d{1,4})s(?=[-_ ]|$)/i),ate=dia(nome,'ate');
     if(ate)ate.setDate(ate.getDate()+1);
     var url='midia/'+partes.map(encodeURIComponent).join('/');
-    return{caminho:caminho,url:url,tipo:tipo,segundos:s&&+s[1]>0?+s[1]:0,de:dia(nome,'de'),ate:ate};
+    return{caminho:caminho,id:caminho,src:url+'?v='+revisao,tipo:tipo,segundos:s&&+s[1]>0?+s[1]:0,de:dia(nome,'de'),ate:ate};
   }
   function ordenar(a,b){
     var x=a.caminho.toLowerCase().split(/(\d+)/),y=b.caminho.toLowerCase().split(/(\d+)/);
@@ -77,28 +77,74 @@ html,body{margin:0;height:100%;background:#0b0b0c;overflow:hidden;cursor:none}
     }
     return x.length-y.length;
   }
-  function ativos(){
+  function data(t,fim){
+    var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(t||'');
+    return m?new Date(+m[1],m[2]-1,+m[3]+(fim?1:0)):null;
+  }
+  // Programacao do horario atual; fora dos horarios marcados vale a padrao.
+  function programa(){
+    if(!grade)return{id:'pasta',itens:arquivos};
+    var d=new Date(),min=d.getHours()*60+d.getMinutes(),i,p,l=grade.programacoes||[];
+    for(i=0;i<l.length;i++){
+      p=l[i];
+      if(p.dias.indexOf(d.getDay())>=0&&min>=p.ini&&min<p.fim&&validos(p.itens).length)return p;
+    }
+    return grade.padrao;
+  }
+  function validos(itens){
     var agora=new Date();
-    return arquivos.filter(function(a){return(!a.de||agora>=a.de)&&(!a.ate||agora<a.ate);});
+    return itens.filter(function(a){return(!a.de||agora>=a.de)&&(!a.ate||agora<a.ate);});
+  }
+  function lerGrade(g){
+    var m={},i;
+    for(i=0;i<g.midias.length;i++)m[g.midias[i].id]=g.midias[i];
+    function itens(l){
+      return (l||[]).filter(function(x){return m[x.midia];}).map(function(x){
+        var a=m[x.midia];
+        return{id:x.id,tipo:a.tipo,segundos:+x.segundos||0,de:data(x.de),ate:data(x.ate,true),
+          src:a.arquivo.split('/').map(encodeURIComponent).join('/')+'?v='+(a.v||revisao)};
+      });
+    }
+    return{config:g.config||{},padrao:{id:'padrao',itens:itens(g.padrao)},
+      programacoes:(g.programacoes||[]).map(function(p){return{id:p.id,dias:p.dias||[],ini:+p.ini,fim:+p.fim,itens:itens(p.itens)};})};
   }
 
+  function aplicar(c){for(var k in cfg)if(c&&c.hasOwnProperty(k))cfg[k]=c[k];}
   function atualizar(){
-    buscar('config.json',function(c){
-      if(c)for(var k in cfg)if(c.hasOwnProperty(k))cfg[k]=c[k];
+    function fim(){setTimeout(atualizar,numero(cfg.verificar_a_cada_segundos,30,10)*1000);}
+    function tocar(){
       document.body.className=cfg.ajuste==='preencher'?'preencher':'';
-      buscar('playlist.json',function(p){
-        // Sem internet ou resposta invalida: continua com a programacao que ja tem.
-        if(p&&p.arquivos){
-          if(p.revisao!==revisao){
-            revisao=p.revisao;falhas=0;
-            arquivos=p.arquivos.map(interpretar).filter(Boolean).sort(ordenar);
-          }
-          if(!rodando){rodando=true;proximo();}
-        }else if(!rodando)avisar('Conectando à programação...');
-        setTimeout(atualizar,numero(cfg.verificar_a_cada_segundos,30,10)*1000);
+      if(!rodando){rodando=true;proximo();}
+    }
+    buscar('playlist.json',function(p){
+      // Sem internet ou resposta invalida: continua com a programacao que ja tem.
+      if(!p||!p.arquivos){if(!rodando)avisar('Conectando à programação...');return fim();}
+      novaVersao(p.player);
+      if(p.revisao===revisao)return fim();
+      buscar('config.json',function(c){
+        buscar('grade.json',function(g,status){
+          if(!g&&status!==404)return fim(); // tenta de novo na proxima volta
+          revisao=p.revisao;falhas=0;
+          aplicar(c);
+          try{grade=g?lerGrade(g):null;}catch(e){}
+          if(grade)aplicar(grade.config);
+          arquivos=p.arquivos.map(interpretar).filter(Boolean).sort(ordenar);
+          tocar();fim();
+        });
       });
     });
   }
+  // Recarregar derruba a tela cheia do navegador; so faz isso quando ela nao esta em uso.
+  function novaVersao(v){
+    if(!(v>VERSAO)||document.fullscreenElement||document.webkitFullscreenElement)return;
+    try{
+      if(new Date().getTime()-(+sessionStorage.getItem('recarga')||0)<900000)return;
+      sessionStorage.setItem('recarga',new Date().getTime());
+      location.reload();
+    }catch(e){}
+  }
+  // Troca de programacao na hora marcada, mesmo no meio de um video.
+  setInterval(function(){if(rodando&&programa().id!==noAr)proximo();},5000);
 
   function agendar(s){clearTimeout(relogio);relogio=setTimeout(proximo,s*1000);}
   function limpar(c){
@@ -110,17 +156,23 @@ html,body{margin:0;height:100%;background:#0b0b0c;overflow:hidden;cursor:none}
 
   function proximo(){
     clearTimeout(relogio);
-    var lista=ativos(),i,item=null;
+    var prog=programa(),lista=validos(prog.itens),i,item=null,passou=false;
+    if(prog.id!==noAr){noAr=prog.id;falhas=0;if(atual)atual={id:null,src:atual.src};}
     if(!lista.length){
       vez++;limpar(camada);camada=null;atual=null;
-      avisar('Nenhuma mídia na programação. Envie arquivos para a pasta "midia".');
+      avisar('Nenhuma mídia na programação deste horário.');
       return agendar(5);
     }
     if(falhas>=lista.length){falhas=0;if(!camada)avisar('Carregando mídias...');return agendar(10);}
-    if(atual)for(i=0;i<lista.length;i++)if(ordenar(lista[i],atual)>0){item=lista[i];break;}
+    // Percorre a ordem completa para achar o proximo, mesmo que o atual tenha vencido.
+    if(atual)for(i=0;i<prog.itens.length;i++){
+      if(passou&&lista.indexOf(prog.itens[i])>=0){item=prog.itens[i];break;}
+      if(prog.itens[i].id===atual.id)passou=true;
+    }
     item=item||lista[0];
     // Item unico e sem novidade: mantem na tela, sem piscar.
-    if(camada&&atual&&atual.caminho===item.caminho&&atual.revisao===revisao){
+    if(camada&&atual&&lista.length===1&&atual.src===item.src){
+      atual.id=item.id;
       var v=camada.querySelector('video');
       if(v&&v.ended){v.currentTime=0;v.play();}
       return agendar(5);
@@ -130,11 +182,11 @@ html,body{margin:0;height:100%;background:#0b0b0c;overflow:hidden;cursor:none}
 
   function mostrar(item){
     var minha=++vez,pronto=false,c=document.createElement('div'),m;
-    var src=item.url+'?v='+revisao;
+    var src=item.src;
     c.className='camada';
     function falhou(){
       if(minha!==vez)return;
-      falhas++;vez++;atual={caminho:item.caminho,revisao:null};
+      falhas++;vez++;atual={id:item.id,src:null};
       if(pronto)camada=null;
       limpar(c);proximo();
     }
@@ -142,7 +194,7 @@ html,body{margin:0;height:100%;background:#0b0b0c;overflow:hidden;cursor:none}
       if(minha!==vez||pronto)return;
       pronto=true;falhas=0;avisar('');
       var antiga=camada,t=numero(cfg.transicao_segundos,1,0);
-      camada=c;atual={caminho:item.caminho,revisao:revisao};
+      camada=c;atual={id:item.id,src:src};
       c.style.transitionDuration=t+'s';
       c.offsetWidth;c.style.opacity=1;
       setTimeout(function(){limpar(antiga);},t*1000+100);
