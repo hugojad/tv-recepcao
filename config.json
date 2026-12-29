@@ -1,0 +1,8 @@
+{
+  "segundos_imagem": 10,
+  "segundos_animacao": 20,
+  "transicao_segundos": 1,
+  "ajuste": "inteira",
+  "som_nos_videos": false,
+  "verificar_a_cada_segundos": 30
+}

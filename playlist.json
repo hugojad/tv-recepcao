@@ -1,0 +1,4 @@
+---
+layout: null
+---
+{"revisao":"{{ site.time | date: '%s' }}","arquivos":[{% assign primeiro = true %}{% for f in site.static_files %}{% assign inicio = f.path | slice: 0, 7 %}{% if inicio == "/midia/" %}{% unless primeiro %},{% endunless %}{{ f.path | remove_first: "/midia/" | jsonify }}{% assign primeiro = false %}{% endif %}{% endfor %}]}

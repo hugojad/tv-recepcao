@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>TV Recepção B43</title>
+<style>
+html,body{margin:0;height:100%;background:#0b0b0c;overflow:hidden;cursor:none}
+#palco,.camada,.fundo,.midia,#aviso{position:absolute;top:0;left:0;width:100%;height:100%}
+.camada{opacity:0;overflow:hidden;background:#0b0b0c;transition-property:opacity;transition-timing-function:ease}
+.fundo{background-size:cover;background-position:center;filter:blur(40px) brightness(.45);transform:scale(1.15)}
+.midia{border:0;object-fit:contain}
+.preencher .midia{object-fit:cover}
+#aviso{display:none;text-align:center;color:#f4f1ee;font-family:Manrope,Arial,sans-serif}
+#aviso div{position:absolute;top:50%;left:10%;right:10%;transform:translateY(-50%);font-size:3vw;line-height:1.4}
+</style>
+</head>
+<body>
+<div id="palco"></div>
+<div id="aviso"><div id="texto"></div></div>
+<script>
+// ES5 de proposito: navegadores de smart TV costumam ser antigos.
+(function(){
+  var cfg={segundos_imagem:10,segundos_animacao:20,transicao_segundos:1,ajuste:'inteira',som_nos_videos:false,verificar_a_cada_segundos:30};
+  var palco=document.getElementById('palco'),aviso=document.getElementById('aviso'),texto=document.getElementById('texto');
+  var arquivos=[],revisao=null,atual=null,camada=null,relogio=null,vez=0,falhas=0,rodando=false;
+
+  function numero(v,padrao,min){v=Number(v);return isFinite(v)&&v>=min?v:padrao;}
+  function avisar(t){texto.textContent=t||'';aviso.style.display=t?'block':'none';}
+  function buscar(url,cb){
+    var x=new XMLHttpRequest();
+    x.open('GET',url+'?t='+new Date().getTime());
+    x.timeout=20000;
+    x.onload=function(){var d=null;if(x.status===200){try{d=JSON.parse(x.responseText);}catch(e){}}cb(d);};
+    x.onerror=x.ontimeout=function(){cb(null);};
+    x.send();
+  }
+
+  function dia(nome,chave){
+    var m=nome.match(new RegExp('(?:^|[-_ ])'+chave+'-(\\d{4})-(\\d{2})-(\\d{2})','i'));
+    return m?new Date(+m[1],m[2]-1,+m[3]):null;
+  }
+  function interpretar(caminho){
+    var partes=caminho.split('/'),nome=partes[0],tipo;
+    // Pasta = animacao completa; so o index.html dela entra na programacao.
+    if(partes.length>2||(partes.length===2&&partes[1].toLowerCase()!=='index.html'))return null;
+    if(partes.length===2)tipo='html';
+    else{
+      var e=(nome.match(/\.([a-z0-9]+)$/i)||[])[1];e=(e||'').toLowerCase();
+      if(/^(jpg|jpeg|png|gif|webp|svg)$/.test(e))tipo='imagem';
+      else if(/^(mp4|webm|m4v)$/.test(e))tipo='video';
+      else if(/^html?$/.test(e))tipo='html';
+      else return null;
+      nome=nome.replace(/\.[a-z0-9]+$/i,'');
+    }
+    var s=nome.match(/[-_ ](\d{1,4})s(?=[-_ ]|$)/i),ate=dia(nome,'ate');
+    if(ate)ate.setDate(ate.getDate()+1);
+    var url='midia/'+partes.map(encodeURIComponent).join('/');
+    return{caminho:caminho,url:url,tipo:tipo,segundos:s&&+s[1]>0?+s[1]:0,de:dia(nome,'de'),ate:ate};
+  }
+  function ordenar(a,b){
+    var x=a.caminho.toLowerCase().split(/(\d+)/),y=b.caminho.toLowerCase().split(/(\d+)/);
+    for(var i=0;i<Math.min(x.length,y.length);i++){
+      if(x[i]===y[i])continue;
+      if(i%2)return (+x[i]-+y[i])||(x[i]<y[i]?-1:1);
+      return x[i]<y[i]?-1:1;
+    }
+    return x.length-y.length;
+  }
+  function ativos(){
+    var agora=new Date();
+    return arquivos.filter(function(a){return(!a.de||agora>=a.de)&&(!a.ate||agora<a.ate);});
+  }
+
+  function atualizar(){
+    buscar('config.json',function(c){
+      if(c)for(var k in cfg)if(c.hasOwnProperty(k))cfg[k]=c[k];
+      document.body.className=cfg.ajuste==='preencher'?'preencher':'';
+      buscar('playlist.json',function(p){
+        // Sem internet ou resposta invalida: continua com a programacao que ja tem.
+        if(p&&p.arquivos){
+          if(p.revisao!==revisao){
+            revisao=p.revisao;falhas=0;
+            arquivos=p.arquivos.map(interpretar).filter(Boolean).sort(ordenar);
+          }
+          if(!rodando){rodando=true;proximo();}
+        }else if(!rodando)avisar('Conectando à programação...');
+        setTimeout(atualizar,numero(cfg.verificar_a_cada_segundos,30,10)*1000);
+      });
+    });
+  }
+
+  function agendar(s){clearTimeout(relogio);relogio=setTimeout(proximo,s*1000);}
+  function limpar(c){
+    if(!c)return;
+    var v=c.querySelector('video');
+    if(v){v.onended=v.onerror=null;v.pause();v.removeAttribute('src');v.load();}
+    if(c.parentNode)c.parentNode.removeChild(c);
+  }
+
+  function proximo(){
+    clearTimeout(relogio);
+    var lista=ativos(),i,item=null;
+    if(!lista.length){
+      vez++;limpar(camada);camada=null;atual=null;
+      avisar('Nenhuma mídia na programação. Envie arquivos para a pasta "midia".');
+      return agendar(5);
+    }
+    if(falhas>=lista.length){falhas=0;if(!camada)avisar('Carregando mídias...');return agendar(10);}
+    if(atual)for(i=0;i<lista.length;i++)if(ordenar(lista[i],atual)>0){item=lista[i];break;}
+    item=item||lista[0];
+    // Item unico e sem novidade: mantem na tela, sem piscar.
+    if(camada&&atual&&atual.caminho===item.caminho&&atual.revisao===revisao){
+      var v=camada.querySelector('video');
+      if(v&&v.ended){v.currentTime=0;v.play();}
+      return agendar(5);
+    }
+    mostrar(item);
+  }
+
+  function mostrar(item){
+    var minha=++vez,pronto=false,c=document.createElement('div'),m;
+    var src=item.url+'?v='+revisao;
+    c.className='camada';
+    function falhou(){
+      if(minha!==vez)return;
+      falhas++;vez++;atual={caminho:item.caminho,revisao:null};
+      if(pronto)camada=null;
+      limpar(c);proximo();
+    }
+    function entrar(segundos){
+      if(minha!==vez||pronto)return;
+      pronto=true;falhas=0;avisar('');
+      var antiga=camada,t=numero(cfg.transicao_segundos,1,0);
+      camada=c;atual={caminho:item.caminho,revisao:revisao};
+      c.style.transitionDuration=t+'s';
+      c.offsetWidth;c.style.opacity=1;
+      setTimeout(function(){limpar(antiga);},t*1000+100);
+      agendar(segundos);
+    }
+    // Midia que nao carrega em 45s e pulada.
+    clearTimeout(relogio);
+    relogio=setTimeout(function(){if(!pronto)falhou();},45000);
+
+    if(item.tipo==='imagem'){
+      m=new Image();m.className='midia';
+      m.onload=function(){
+        if(cfg.ajuste!=='preencher'){
+          var f=document.createElement('div');f.className='fundo';f.style.backgroundImage='url("'+src+'")';
+          c.insertBefore(f,m);
+        }
+        entrar(item.segundos||numero(cfg.segundos_imagem,10,1));
+      };
+    }else if(item.tipo==='video'){
+      m=document.createElement('video');m.className='midia';
+      m.muted=!cfg.som_nos_videos;if(m.muted)m.setAttribute('muted','');
+      m.setAttribute('playsinline','');m.preload='auto';
+      m.oncanplay=function(){
+        if(pronto||minha!==vez)return;
+        var p=m.play();
+        // Navegador bloqueou o som: toca mudo em vez de travar.
+        if(p&&p['catch'])p['catch'](function(){if(minha===vez&&!m.muted){m.muted=true;m.play();}});
+        // Folga de 15s para o caso de o video travar no meio.
+        entrar(item.segundos||(isFinite(m.duration)?m.duration+15:600));
+      };
+      m.onended=function(){
+        if(minha!==vez)return;
+        if(item.segundos){m.currentTime=0;m.play();}else proximo();
+      };
+    }else{
+      m=document.createElement('iframe');m.className='midia';
+    }
+    m.onerror=falhou;
+    c.appendChild(m);palco.appendChild(c);
+    if(item.tipo!=='html'){m.src=src;return;}
+    // Confere antes, para nunca exibir a pagina de erro do navegador na TV.
+    var x=new XMLHttpRequest();
+    x.open('GET',src);x.timeout=30000;
+    x.onload=function(){
+      if(minha!==vez)return;
+      if(x.status!==200)return falhou();
+      m.onload=function(){entrar(item.segundos||numero(cfg.segundos_animacao,20,1));};
+      m.src=src;
+    };
+    x.onerror=x.ontimeout=falhou;
+    x.send();
+  }
+
+  function telaCheia(){
+    var d=document.documentElement,f=d.requestFullscreen||d.webkitRequestFullscreen;
+    if(f&&!document.fullscreenElement&&!document.webkitFullscreenElement){var p=f.call(d);if(p&&p['catch'])p['catch'](function(){});}
+  }
+  function acordada(){
+    if(navigator.wakeLock&&document.visibilityState==='visible')navigator.wakeLock.request('screen')['catch'](function(){});
+  }
+  document.addEventListener('click',function(){telaCheia();acordada();});
+  document.addEventListener('keydown',function(e){if(e.keyCode===13)telaCheia();});
+  document.addEventListener('visibilitychange',acordada);
+  acordada();atualizar();
+})();
+</script>
+</body>
+</html>
