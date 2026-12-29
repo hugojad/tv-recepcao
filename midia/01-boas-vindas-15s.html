@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Manrope;src:url(../fontes/manrope.woff2) format("woff2");font-weight:200 800}
+html,body{margin:0;height:100%;background:#0f0f10;color:#f6f3f0;font-family:Manrope,Arial,sans-serif;overflow:hidden}
+.barra{position:absolute;left:0;top:0;width:1.2vw;height:100%;background:#F26936;transform-origin:top;animation:cresce 1.2s both}
+.bloco{position:absolute;left:9vw;bottom:14vh}
+h1{margin:0;font-size:9vw;line-height:1;font-weight:800;letter-spacing:-.03em}
+h1 span{display:block;overflow:hidden;padding-bottom:.12em}
+h1 b{display:block;font-weight:800;animation:sobe 1s cubic-bezier(.2,.8,.2,1) both}
+h1 span:nth-child(1) b{animation-delay:.5s}
+h1 span:nth-child(2) b{animation-delay:.7s;color:#F58735}
+p{margin:2vh 0 0;font-size:2.2vw;color:#b9b3ae;animation:surge 1s 1.4s both}
+#hora{position:absolute;right:6vw;top:8vh;font-size:5vw;font-weight:700;animation:surge 1s 1s both}
+@keyframes cresce{from{transform:scaleY(0)}}
+@keyframes sobe{from{transform:translateY(110%)}}
+@keyframes surge{from{opacity:0}}
+</style></head><body>
+<div class="barra"></div><div id="hora"></div>
+<div class="bloco"><h1><span><b>Bem-vindo</b></span><span><b>à B43.</b></span></h1><p>Fique à vontade, já vamos atender você.</p></div>
+<script>
+function h(){var d=new Date(),z=function(n){return(n<10?'0':'')+n};document.getElementById('hora').textContent=z(d.getHours())+':'+z(d.getMinutes());}
+h();setInterval(h,1000);
+</script></body></html>
