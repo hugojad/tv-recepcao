@@ -1,6 +1,6 @@
 {
  "versao": 1,
- "publicado": "8a2a7d9191edbc45",
+ "publicado": "7b76b28c74a3a5aa",
  "config": {
   "segundos_imagem": 10,
   "segundos_animacao": 20,
@@ -16,13 +16,6 @@
    "tipo": "video",
    "duracao": 15,
    "v": "d1df67a7b5"
-  },
-  {
-   "id": "boasvindas",
-   "arquivo": "midia/01-boas-vindas-15s.html",
-   "nome": "Boas-vindas",
-   "tipo": "html",
-   "v": "5c556dea63"
   },
   {
    "id": "instagram",
